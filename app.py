@@ -15,6 +15,7 @@ import zipfile
 import updater
 import ledger
 import monthly
+import suppliers
 from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,6 +58,11 @@ def initialize():
         with connect() as c:
             has_meta=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
             migrated=has_meta and c.execute("SELECT 1 FROM meta WHERE key='invoice_allocations_v1'").fetchone()
+        with connect() as check:
+            needs_suppliers=has_meta and not check.execute("SELECT 1 FROM meta WHERE key='suppliers_master_v1'").fetchone()
+        if needs_suppliers:
+            supplier_copy=DATA/'copias'/'Antes-de-modulo-proveedores.sqlite3'
+            if not supplier_copy.exists():backup(supplier_copy)
         before=DATA/'copias'/'Antes-de-control-por-factura.sqlite3'
         if not migrated and not before.exists():backup(before)
     with LOCK,connect() as c:
@@ -79,6 +85,7 @@ def initialize():
                 c.execute('INSERT INTO cash_reports(created,label,counts,total,base,revenue,origin) VALUES(?,?,?,?,?,?,?)',(now().isoformat(),x['name'],json.dumps(counts),totals['total'],totals['base'],totals['revenue'],'Excel · fecha del conteo no indicada'))
             c.execute('INSERT INTO cash_draft(id,counts,updated) VALUES(1,?,?)',(json.dumps(seed['cash'][0]['counts']),now().isoformat()))
             c.execute("INSERT INTO meta VALUES('seed',?)",(json.dumps({'sources':seed['sources'],'summary_balance':seed['summary_balance'],'imported':now().isoformat()},ensure_ascii=False),))
+        suppliers.migrate(c,now().isoformat())
         ledger.migrate(c,now().isoformat())
         monthly.migrate(c,ASSETS,DATA)
     originals=DATA/'originales'
@@ -243,13 +250,11 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 return
             if self.path=='/api/supplier':
-                name=str(p.get('name','')).strip()
-                if not name or len(name)>140:raise ValueError('Ingresa un nombre de proveedor válido.')
                 with LOCK,connect() as c:
-                    if c.execute('SELECT 1 FROM suppliers WHERE lower(trim(name))=lower(?)',(name,)).fetchone():raise ValueError('Ya existe un proveedor con ese nombre.')
-                    sheet='Nuevo-'+secrets.token_hex(8)
-                    cursor=c.execute('INSERT INTO suppliers(name,sheet,in_summary,original_balance,original_cell) VALUES(?,?,1,0,\'\')',(name,sheet))
-                    audit(c,'nuevo proveedor',{'name':name});return self.send({'id':cursor.lastrowid})
+                    c.execute('BEGIN IMMEDIATE')
+                    if CLOSING:raise ValueError('El programa se está cerrando. No se guardó este proveedor.')
+                    result=suppliers.save(c,p,now().isoformat())
+                return self.send(result)
             if self.path=='/api/backup':
                 path=backup()
                 data=io.BytesIO()

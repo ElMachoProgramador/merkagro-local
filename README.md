@@ -1,4 +1,4 @@
-# MERKAGRO Local 1.2
+# MERKAGRO Local · 1.3.0 1.2
 
 ## Novedades de la versión 1.2
 
@@ -17,6 +17,14 @@ La actualización conserva los saldos y crea una copia previa. Los abonos histó
 Compras y gastos se recuperan del Excel original archivado en el computador, sin descargar datos comerciales de GitHub. Las fechas escritas como texto se identifican; cuando solo se conoce el mes no se inventa un día. Las categorías iniciales se sugieren a partir del concepto y pueden corregirse.
 
 Aplicación para Windows de facturas pendientes por pagar y reporte de turno. Funciona sin internet para registrar datos. Solo necesita conexión para buscar y descargar actualizaciones.
+
+## Módulo Proveedores (1.3.0)
+
+La nueva sección **Proveedores** permite crear y editar nombre/razón social, NIT/documento, persona de contacto, teléfono, correo, dirección y observaciones. Solo el nombre es obligatorio. Puede buscar por cualquiera de esos datos y abrir las facturas del proveedor desde la misma lista.
+
+También puede editar al proveedor seleccionado desde **Facturas pendientes → Editar proveedor**. Se conserva el mismo identificador y su relación con facturas, abonos, conciliaciones y saldos. No se fusionan cuentas ni se modifican los datos originales de procedencia del Excel. La edición queda en la bitácora y se rechaza si otra ventana ya cambió el registro. Los nombres y documentos duplicados se detectan; los documentos pueden dejarse vacíos.
+
+La migración añade campos vacíos a los proveedores existentes y crea un respaldo previo de la base. No borra ni reemplaza los datos comerciales. Las versiones 1.1 y 1.2 pueden recibir esta versión por el actualizador, al usar **Cerrar programa** después de descargarla.
 
 ## Descargar
 
@@ -38,7 +46,7 @@ Quien tenga la versión 1.0 debe reemplazar una sola vez su ejecutable por la ve
 ## Publicar una actualización
 
 1. Modificar el código y aumentar `VERSION` en `updater.py` (ejemplo: `1.2.0`).
-2. Ejecutar las pruebas: `python -m unittest test_updates.py`.
+2. Ejecutar las pruebas: `python -m unittest test_business.py test_updates.py test_suppliers.py`.
 3. Construir en Windows: `python build_release.py` (requiere `pip install -r requirements-build.txt`). El resultado es `release-public/MerkagroLocal.exe`, sin datos comerciales.
 4. En el equipo del propietario, firmar: `python preparar_actualizaciones.py --repo ElMachoProgramador/merkagro-local --exe release-public/MerkagroLocal.exe --version 1.2.0 --out release-public`.
 5. Publicar un Release estable con etiqueta `v1.2.0` y adjuntar **ambos** archivos: `MerkagroLocal.exe` y `update.json`. No sustituir archivos dentro de versiones ya publicadas: usar un número nuevo.
